@@ -46,6 +46,40 @@ acli jira workitem edit --help
 
 Current syntax uses `--key`/`--jql` plus `--status` for transitions; it does not use a positional key with `--transition`. See [references/commands.md](references/commands.md#write-operations-use-with-caution).
 
+## Rich Text: Write ADF, Not Plain Text or Markdown
+
+Descriptions and comments sent as plain text or Markdown are stored as literal text: URLs are not clickable, and backticks, lists and code fences render as-is. Write an ADF (Atlassian Document Format) JSON document to a file and pass it with `--description-file` (create/edit) or `--body-file` (comment):
+
+```json
+{"type": "doc", "version": 1, "content": [
+  {"type": "paragraph", "content": [
+    {"type": "text", "text": "Delivered in "},
+    {"type": "text", "text": "MR !42", "marks": [{"type": "link", "attrs": {"href": "https://git.example.com/group/repo/-/merge_requests/42"}}]},
+    {"type": "text", "text": "; see "},
+    {"type": "text", "text": "config.yaml", "marks": [{"type": "code"}]}
+  ]},
+  {"type": "bulletList", "content": [
+    {"type": "listItem", "content": [{"type": "paragraph", "content": [{"type": "text", "text": "First point"}]}]}
+  ]},
+  {"type": "codeBlock", "attrs": {"language": "json"}, "content": [{"type": "text", "text": "{\"status\": \"ok\"}"}]}
+]}
+```
+
+```bash
+acli jira workitem create --project PROJ --type Task --summary "Title" --description-file desc.adf.json --json
+acli jira workitem edit --key PROJ-123 --description-file desc.adf.json --yes --json
+acli jira workitem comment create --key PROJ-123 --body-file comment.adf.json --json
+```
+
+- Links use a `link` mark with `attrs.href`; identifiers use a `code` mark; JSON, logs and commands use a `codeBlock` node.
+- Generate the document with a script (`json.dump`) rather than hand-escaping JSON in the shell.
+- Read the work item back and confirm the expected `link` and `codeBlock` nodes exist:
+
+```bash
+acli jira workitem view PROJ-123 --json \
+  | jq '{links: [.. | objects | select(.type=="link")] | length, codeBlocks: [.. | objects | select(.type=="codeBlock")] | length}'
+```
+
 ## Custom Fields (Example Mappings)
 
 Common custom field mappings for JSM tickets:

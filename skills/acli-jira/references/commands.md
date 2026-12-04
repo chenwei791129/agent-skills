@@ -118,7 +118,11 @@ acli jira workitem transition \
   --yes \
   --json
 
-# Comment
+# Description or comment with links/code: pass an ADF JSON file (see SKILL.md "Rich Text")
+acli jira workitem edit --key KEY-123 --description-file desc.adf.json --yes --json
+acli jira workitem comment create --key KEY-123 --body-file comment.adf.json --json
+
+# Plain-text comment (URLs and Markdown stay literal)
 acli jira workitem comment create --key KEY-123 --body "Comment text" --json
 
 # Assign
