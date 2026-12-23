@@ -50,9 +50,7 @@ DEFAULT_MODELS = {
     "faster": "large-v3-turbo",
 }
 
-# Format 140 is YouTube's 128 kbps m4a audio-only stream. It downloads without
-# solving the player JS "n" challenge, so we avoid --remote-components (which
-# fetches and runs remote code, and is commonly blocked by sandboxes).
+# Prefer m4a; available formats depend on the player and JS challenges.
 AUDIO_FORMAT = "bestaudio[ext=m4a]/bestaudio"
 
 
@@ -85,7 +83,7 @@ def _download_audio(url: str, dest_dir: Path) -> tuple[Path, str | None]:
 
     Returns (audio_path, title). Title is None if the info JSON is unavailable.
     """
-    yt_dlp = ["yt-dlp"] if shutil.which("yt-dlp") else ["uvx", "yt-dlp"]
+    yt_dlp = ["uvx", "--from", "yt-dlp[default]", "yt-dlp"]
     cmd = [
         *yt_dlp,
         "-f",

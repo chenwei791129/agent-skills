@@ -60,7 +60,7 @@ The raw whisper output reflects the spoken language verbatim. If the audio is Ma
 
 ## How it works (and why)
 
-1. **Download audio** — `yt-dlp -f "bestaudio[ext=m4a]/bestaudio"`. Format 140 (128 kbps m4a) downloads without solving YouTube's player JS "n" challenge, so we **avoid** `--remote-components ejs:github` (it fetches+runs remote code and is typically blocked by the sandbox). The script prefixes `uvx` if `yt-dlp` isn't installed, and adds `--js-runtimes <node|bun|deno>` for whichever runtime exists.
+1. **Download audio** — `uvx --from 'yt-dlp[default]' yt-dlp -f "bestaudio[ext=m4a]/bestaudio"` provisions the matching local `yt-dlp-ejs` solver even if a minimal `yt-dlp` is on PATH. Keep `uvx` and a supported JS runtime on PATH. No `--remote-components` download is needed.
 2. **Normalize audio** — convert to 16 kHz mono 16-bit WAV with ffmpeg, or macOS `afconvert` if ffmpeg is missing.
 3. **Transcribe** — read the WAV into a numpy float32 array and pass it straight to the engine (`mlx_whisper.transcribe(...)` on Apple Silicon, `faster_whisper.WhisperModel.transcribe(...)` elsewhere). Both produce the same normalized result shape (`text` / `language` / `segments`). Handing whisper a decoded array means it never shells out to ffmpeg internally — which is the usual cause of `FileNotFoundError: ffmpeg` on machines without it.
 
