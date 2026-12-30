@@ -1,6 +1,6 @@
 ---
 name: acli-jira
-description: Atlassian CLI (acli) for Jira operations. Use when working with Jira issues via command line - viewing tickets ("view PROJ-123", "show ticket"), searching with JQL ("find issues", "search Jira"), listing projects/boards/sprints, viewing comments/attachments/links, or any Jira query that benefits from CLI output. Prefer acli over MCP tools for structured JSON output and complex JQL queries.
+description: 'Atlassian CLI (acli) for Jira operations. Use when creating or renaming Jira issues via CLI or MCP, searching with JQL, viewing tickets, comments or attachments, or listing projects, boards and sprints. Prefer acli for structured JSON output and complex JQL queries.'
 ---
 
 # Atlassian CLI (acli) for Jira
@@ -46,6 +46,14 @@ acli jira workitem edit --help
 
 Current syntax uses `--key`/`--jql` plus `--status` for transitions; it does not use a positional key with `--transition`. See [references/commands.md](references/commands.md#write-operations-use-with-caution).
 
+## Jira Issue Titles
+
+When creating or retitling an issue or subtask via CLI or MCP, use `[scope][type] summary`. Follow the project's existing service or repository spelling for the scope. Use a lowercase Conventional Commits type: `feat` for new functionality, `fix` for bug fixes, or e.g. `docs`, `refactor`, `test`, `ci`, `chore` as appropriate. Choose by the change, not the Jira issue type or whether the work is already done.
+
+Example: `[gateway][feat] Support caller-selected authentication modes`.
+
+Check both bracketed prefixes before writing and verify the saved summary afterward. Do not rename existing issues during unrelated updates such as status transitions.
+
 ## Rich Text: Write ADF, Not Plain Text or Markdown
 
 Descriptions and comments sent as plain text or Markdown are stored as literal text: URLs are not clickable, and backticks, lists and code fences render as-is. Write an ADF (Atlassian Document Format) JSON document to a file and pass it with `--description-file` (create/edit) or `--body-file` (comment):
@@ -66,7 +74,7 @@ Descriptions and comments sent as plain text or Markdown are stored as literal t
 ```
 
 ```bash
-acli jira workitem create --project PROJ --type Task --summary "Title" --description-file desc.adf.json --json
+acli jira workitem create --project PROJ --type Task --summary "[gateway][feat] Support caller-selected authentication modes" --description-file desc.adf.json --json
 acli jira workitem edit --key PROJ-123 --description-file desc.adf.json --yes --json
 acli jira workitem comment create --key PROJ-123 --body-file comment.adf.json --json
 ```

@@ -94,19 +94,19 @@ Check `<subcommand> --help` before unfamiliar or bulk writes because flags may c
 
 ```bash
 # Create
-acli jira workitem create --project PROJ --type Task --summary "Title" --json
+acli jira workitem create --project PROJ --type Task --summary "[gateway][feat] Support caller-selected authentication modes" --json
 
 # Create a subtask
 acli jira workitem create \
   --project PROJ \
   --type Subtask \
   --parent PROJ-100 \
-  --summary "Title" \
+  --summary "[gateway][test] Cover the default authentication mode" \
   --assignee "user@example.com" \
   --json
 
 # Edit
-acli jira workitem edit --key KEY-123 --summary "New title" --json
+acli jira workitem edit --key KEY-123 --summary "[gateway][fix] Reject invalid authentication modes" --json
 
 # Transition one or more work items
 acli jira workitem transition --key "KEY-123,KEY-124" --status "Done" --yes --json
