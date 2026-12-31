@@ -52,13 +52,30 @@ Revisit the linked Jira task when the user starts implementation or requests clo
 
 - At implementation start, before making code changes, check the assignee and immediately assign any unassigned task to the authenticated Jira user (`@me`) unless the user or project specifies otherwise. Verify the assignment before proceeding. Do not wait until closure. Never silently replace a different assignee; ask if ownership is unclear. Do not auto-assign planning-only tickets.
 - At implementation start, also check the active sprint and In Progress status per project instructions. At closure, check ownership again before Done. If already Done, correct a missing assignment without reopening.
-- Confirm the authenticated account with `acli jira auth status` before using `@me`. For an explicitly designated assignee, use their verified account ID. Read back both assignee and status after changes. If either is wrong, report the discrepancy rather than claiming completion.
+- Confirm the active site and user with `acli jira auth status`. For the self-assignment example below, set `EXPECTED_ACCOUNT_ID` from the same authenticated Jira identity (e.g. `GET /rest/api/3/myself`). For a designated user, use their verified account ID both as the expected ID and instead of `@me`. Never match by display name.
+- Stop if a read, JSON check or write fails. Only an explicit null assignee permits assignment. If the owner differs, ask before proceeding. The read and write are not atomic. After the final transition, repeat the read-only verification and check the intended status.
 
 ```bash
-acli jira workitem view "$KEY" --json | jq '{assignee: .fields.assignee.displayName, status: .fields.status.name}'
-# At implementation start, for an unassigned task owned by the current user:
-acli jira workitem assign --key "$KEY" --assignee '@me' --yes
-# Repeat the view after assignment and after the final transition.
+(
+  set -eo pipefail
+  : "${KEY:?Missing issue key}" "${EXPECTED_ACCOUNT_ID:?Verify the account first}"
+
+  read_issue() {
+    acli jira workitem view "$KEY" --json |
+      jq -es 'select(length == 1) | .[0].fields | select(has("assignee"))'
+  }
+
+  issue=$(read_issue)
+  if jq -e '.assignee == null' <<< "$issue" >/dev/null; then
+    acli jira workitem assign --key "$KEY" --assignee '@me' --yes --json
+    issue=$(read_issue)
+  fi
+  jq -e --arg expected "$EXPECTED_ACCOUNT_ID" '
+    if .assignee.accountId == $expected then
+      {accountId: .assignee.accountId, status: .status.name}
+    else error("Unexpected owner; stop and confirm assignment") end
+  ' <<< "$issue"
+)
 ```
 
 ## Link paired issues and record delivery before closure
