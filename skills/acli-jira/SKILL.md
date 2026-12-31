@@ -1,6 +1,6 @@
 ---
 name: acli-jira
-description: 'Atlassian CLI (acli) for Jira operations. Use when creating or renaming Jira issues via CLI or MCP, searching with JQL, viewing tickets, comments or attachments, or listing projects, boards and sprints. Prefer acli for structured JSON output and complex JQL queries.'
+description: 'Atlassian CLI (acli) for Jira operations. Use when creating, assigning, starting work on, renaming or closing Jira issues via CLI or MCP, searching with JQL, viewing tickets, comments or attachments, or listing projects, boards and sprints. Prefer acli for structured JSON output and complex JQL queries.'
 ---
 
 # Atlassian CLI (acli) for Jira
@@ -46,6 +46,34 @@ acli jira workitem edit --help
 
 Current syntax uses `--key`/`--jql` plus `--status` for transitions; it does not use a positional key with `--transition`. See [references/commands.md](references/commands.md#write-operations-use-with-caution).
 
+## Verify ownership at implementation start and closure
+
+Revisit the linked Jira task when the user starts implementation or requests closure, even if it was created during planning or in another session. Sprint membership does not imply assignment.
+
+- At implementation start, before making code changes, check the assignee and immediately assign any unassigned task to the authenticated Jira user (`@me`) unless the user or project specifies otherwise. Verify the assignment before proceeding. Do not wait until closure. Never silently replace a different assignee; ask if ownership is unclear. Do not auto-assign planning-only tickets.
+- At implementation start, also check the active sprint and In Progress status per project instructions. At closure, check ownership again before Done. If already Done, correct a missing assignment without reopening.
+- Confirm the authenticated account with `acli jira auth status` before using `@me`. For an explicitly designated assignee, use their verified account ID. Read back both assignee and status after changes. If either is wrong, report the discrepancy rather than claiming completion.
+
+```bash
+acli jira workitem view "$KEY" --json | jq '{assignee: .fields.assignee.displayName, status: .fields.status.name}'
+# At implementation start, for an unassigned task owned by the current user:
+acli jira workitem assign --key "$KEY" --assignee '@me' --yes
+# Repeat the view after assignment and after the final transition.
+```
+
+## Link paired issues and record delivery before closure
+
+When Jira and GitLab issues track the same work, follow these steps within the authorized scope. Check visibility before sharing links or internal details across trackers.
+
+1. **As soon as both issues exist**, add a clickable GitLab issue URL to Jira and a clickable Jira URL to GitLab. Preserve existing content. Read back both links and verify the destination project and issue. A one-way reference is not enough.
+2. **Before marking Jira Done or closing GitLab**, recheck ownership and both links. Inspect existing comments to avoid duplicates. Add a concise closing comment to each applicable tracker with:
+   - **Code:** verified URLs for the relevant commits and MR, when present. For a direct push, link the commits and state that no MR was used. Never invent an MR.
+   - **Delivery:** pipeline URL, deployment job URLs and observed outcome per applicable environment, including DR where relevant. Distinguish a successful build from a verified rollout.
+   - **Acceptance:** tests and checks actually performed, their results, and any skipped, failed or pending checks. Distinguish staging login verification from production health checks. Omit credentials, tokens and personal data.
+3. Use Jira ADF link marks and GitLab Markdown. Read back both comments and check the saved URLs and outcomes before closing. If required evidence is missing or a write fails, report the gap rather than claiming completion. After closure, verify final states and Jira assignee.
+
+For work without code or deployment, mark those items not applicable. For already closed issues, backfill only missing evidence when authorized, without reopening. Do not create, publish, deploy or close anything solely to satisfy this checklist.
+
 ## Jira Issue Titles
 
 When creating or retitling an issue or subtask via CLI or MCP, use `[scope][type] summary`. Follow the project's existing service or repository spelling for the scope. Use a lowercase Conventional Commits type: `feat` for new functionality, `fix` for bug fixes, or e.g. `docs`, `refactor`, `test`, `ci`, `chore` as appropriate. Choose by the change, not the Jira issue type or whether the work is already done.
@@ -90,23 +118,23 @@ acli jira workitem view PROJ-123 --json \
 
 ## Custom Fields (Example Mappings)
 
-Common custom field mappings for JSM tickets:
+These mappings are fictional. Resolve field IDs from the target Jira site before use:
 
 | Field Name | Custom Field ID | Example Value |
 |------------|-----------------|---------------|
-| Related Project(s) | `customfield_10735` | `["My-Project"]` |
-| Root Cause | `customfield_10536` | Text description |
-| Root Cause Category | `customfield_10560` | `"Coding Bug"` |
-| Resolution | `customfield_11506` | Text description |
-| Impact Summary | `customfield_11371` | Markdown table |
-| Severity | `customfield_10530` | `"High"`, `"Medium"`, `"Low"` |
-| Reporter Type | `customfield_10531` | `"Monitoring System"`, `"CS"` |
+| Related Project(s) | `customfield_10001` | `["My-Project"]` |
+| Root Cause | `customfield_10002` | Text description |
+| Root Cause Category | `customfield_10003` | `"Coding Bug"` |
+| Resolution | `customfield_10004` | Text description |
+| Impact Summary | `customfield_10005` | Markdown table |
+| Severity | `customfield_10006` | `"High"`, `"Medium"`, `"Low"` |
+| Reporter Type | `customfield_10007` | `"Monitoring System"`, `"CS"` |
 
 **Limitation:** acli `--fields` flag does NOT work reliably with custom fields. For custom fields, use MCP tool instead:
 
 ```bash
 # This will FAIL
-acli jira workitem view PROJ-123 --fields "customfield_10536" --json
+acli jira workitem view PROJ-123 --fields "customfield_10002" --json
 
 # Use MCP tool instead (fields: "*all")
 mcp__atlassian__jira_get_issue(issue_key="PROJ-123", fields="*all")
