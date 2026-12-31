@@ -1,6 +1,6 @@
 ---
 name: acli-jira
-description: 'Atlassian CLI (acli) for Jira operations. Use when creating or renaming Jira issues via CLI or MCP, searching with JQL, viewing tickets, comments or attachments, or listing projects, boards and sprints. Prefer acli for structured JSON output and complex JQL queries.'
+description: 'Atlassian CLI (acli) for Jira operations. Use when creating, assigning, starting work on, renaming or closing Jira issues via CLI or MCP, including workflows paired with GitHub or GitLab. Also use for JQL, tickets, comments, attachments, projects, boards and sprints. Prefer acli for structured JSON output and complex JQL queries.'
 ---
 
 # Atlassian CLI (acli) for Jira
@@ -46,6 +46,58 @@ acli jira workitem edit --help
 
 Current syntax uses `--key`/`--jql` plus `--status` for transitions; it does not use a positional key with `--transition`. See [references/commands.md](references/commands.md#write-operations-use-with-caution).
 
+## Verify ownership at implementation start and closure
+
+Revisit the linked Jira task when the user starts implementation or requests closure, even if it was created during planning or in another session. Sprint membership does not imply assignment.
+
+- At implementation start, before making code changes, check the assignee and immediately assign any unassigned task to the authenticated Jira user (`@me`) unless the user or project specifies otherwise. Verify the assignment before proceeding. Do not wait until closure. Never silently replace a different assignee; ask if ownership is unclear. Do not auto-assign planning-only tickets.
+- At implementation start, also check the active sprint and In Progress status per project instructions. At closure, check ownership again before Done. If already Done, correct a missing assignment without reopening.
+- Confirm the active site and user with `acli jira auth status`. For the self-assignment example below, set `EXPECTED_ACCOUNT_ID` from the same authenticated Jira identity (e.g. `GET /rest/api/3/myself`). For a designated user, use their verified account ID both as the expected ID and instead of `@me`. Never match by display name.
+- Stop if a read, JSON check or write fails. Only an explicit null assignee permits assignment. If the owner differs, ask before proceeding. The read and write are not atomic. After the final transition, repeat the read-only verification and check the intended status.
+
+```bash
+(
+  set -eo pipefail
+  : "${KEY:?Missing issue key}" "${EXPECTED_ACCOUNT_ID:?Verify the account first}"
+
+  read_issue() {
+    acli jira workitem view "$KEY" --json |
+      jq -es 'select(length == 1) | .[0].fields | select(has("assignee"))'
+  }
+
+  issue=$(read_issue)
+  if jq -e '.assignee == null' <<< "$issue" >/dev/null; then
+    acli jira workitem assign --key "$KEY" --assignee '@me' --yes --json
+    issue=$(read_issue)
+  fi
+  jq -e --arg expected "$EXPECTED_ACCOUNT_ID" '
+    if .assignee.accountId == $expected then
+      {accountId: .assignee.accountId, status: .status.name}
+    else error("Unexpected owner; stop and confirm assignment") end
+  ' <<< "$issue"
+)
+```
+
+## Link paired issues and record delivery before closure
+
+Identify the hosting platform from the repository remote or issue URL. Use the matching terminology and tools:
+
+| Platform | CLI | Code review | CI evidence |
+| --- | --- | --- | --- |
+| GitHub | `gh` | Pull request (PR) | Actions workflow run and jobs |
+| GitLab | `glab` | Merge request (MR) | Pipeline and jobs |
+
+Apply the following steps to Jira and any paired repository issue within the authorized scope. Check visibility first. Never expose private Jira links, identifiers or internal evidence on a public issue. If a backlink cannot be shared, record the limitation privately in Jira.
+
+1. **As soon as both issues exist**, link the repository issue from Jira and, where permitted, link Jira back from the repository issue. Preserve existing content. Read back each permitted link and verify its destination.
+2. **Before closing either issue**, recheck ownership and applicable links. Inspect existing comments to avoid duplicates. Add a concise closing comment to each applicable tracker with:
+   - **Code:** verified URLs for the relevant commits and PR or MR, when present. For a direct push, link the commits and state that no PR or MR was used.
+   - **Delivery:** CI run or pipeline URL, deployment job URLs and observed outcome per applicable environment, including DR where relevant. Distinguish a successful build from a verified rollout.
+   - **Acceptance:** tests and checks actually performed, their results, and any skipped, failed or pending checks. Distinguish staging login verification from production health checks. Omit credentials, tokens and personal data.
+3. Use Jira ADF link marks and Markdown on the repository host. Read back each applicable comment and check the saved URLs and outcomes before closing. If required evidence is missing or a write fails, report the gap rather than claiming completion. After closure, verify final states and Jira assignee.
+
+For work without code or deployment, mark those items not applicable. For already closed issues, backfill only missing evidence when authorized, without reopening. Do not create, publish, deploy or close anything solely to satisfy this checklist.
+
 ## Jira Issue Titles
 
 When creating or retitling an issue or subtask via CLI or MCP, use `[scope][type] summary`. Follow the project's existing service or repository spelling for the scope. Use a lowercase Conventional Commits type: `feat` for new functionality, `fix` for bug fixes, or e.g. `docs`, `refactor`, `test`, `ci`, `chore` as appropriate. Choose by the change, not the Jira issue type or whether the work is already done.
@@ -62,7 +114,7 @@ Descriptions and comments sent as plain text or Markdown are stored as literal t
 {"type": "doc", "version": 1, "content": [
   {"type": "paragraph", "content": [
     {"type": "text", "text": "Delivered in "},
-    {"type": "text", "text": "MR !42", "marks": [{"type": "link", "attrs": {"href": "https://git.example.com/group/repo/-/merge_requests/42"}}]},
+    {"type": "text", "text": "Commit abc1234", "marks": [{"type": "link", "attrs": {"href": "https://git.example.com/example/repo/commit/abc1234"}}]},
     {"type": "text", "text": "; see "},
     {"type": "text", "text": "config.yaml", "marks": [{"type": "code"}]}
   ]},
@@ -88,29 +140,11 @@ acli jira workitem view PROJ-123 --json \
   | jq '{links: [.. | objects | select(.type=="link")] | length, codeBlocks: [.. | objects | select(.type=="codeBlock")] | length}'
 ```
 
-## Custom Fields (Example Mappings)
+## Resolve fields for the target project
 
-Common custom field mappings for JSM tickets:
+Use standard Jira fields by default. Only look up additional fields when the task or project requires them. Use the target site's field metadata and the project's create or edit metadata for the relevant issue type. Confirm the field's ID, type, allowed values and whether it is writable for that operation.
 
-| Field Name | Custom Field ID | Example Value |
-|------------|-----------------|---------------|
-| Related Project(s) | `customfield_10735` | `["My-Project"]` |
-| Root Cause | `customfield_10536` | Text description |
-| Root Cause Category | `customfield_10560` | `"Coding Bug"` |
-| Resolution | `customfield_11506` | Text description |
-| Impact Summary | `customfield_11371` | Markdown table |
-| Severity | `customfield_10530` | `"High"`, `"Medium"`, `"Low"` |
-| Reporter Type | `customfield_10531` | `"Monitoring System"`, `"CS"` |
-
-**Limitation:** acli `--fields` flag does NOT work reliably with custom fields. For custom fields, use MCP tool instead:
-
-```bash
-# This will FAIL
-acli jira workitem view PROJ-123 --fields "customfield_10536" --json
-
-# Use MCP tool instead (fields: "*all")
-mcp__atlassian__jira_get_issue(issue_key="PROJ-123", fields="*all")
-```
+Never reuse field IDs across sites or infer a field from its display name alone. If multiple fields match or metadata is unavailable, ask for clarification before writing. Request only the fields needed and read back the saved values.
 
 ## Common Operations
 
@@ -122,7 +156,7 @@ acli jira workitem view PROJ-123 --json
 
 Default fields: `key,issuetype,summary,status,assignee,description`
 
-**Note:** `--fields '*navigable'` often fails. Use default fields or MCP tool for custom fields.
+For additional fields, see [Resolve fields for the target project](#resolve-fields-for-the-target-project).
 
 ### Search with JQL
 
@@ -171,7 +205,6 @@ See [references/commands.md](references/commands.md) for full command list and p
 | View basic ticket info | `acli jira workitem view` |
 | Search with simple JQL | `acli jira workitem search` |
 | List projects/boards/sprints | `acli` commands |
-| Get custom fields (Root Cause, etc.) | `mcp__atlassian__jira_get_issue` with `fields="*all"` |
 | Complex JQL with filters | MCP tool |
 
 ## Authentication
