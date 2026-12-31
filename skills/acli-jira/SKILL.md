@@ -123,29 +123,11 @@ acli jira workitem view PROJ-123 --json \
   | jq '{links: [.. | objects | select(.type=="link")] | length, codeBlocks: [.. | objects | select(.type=="codeBlock")] | length}'
 ```
 
-## Custom Fields (Example Mappings)
+## Resolve fields for the target project
 
-These mappings are fictional. Resolve field IDs from the target Jira site before use:
+Use standard Jira fields by default. Only look up additional fields when the task or project requires them. Use the target site's field metadata and the project's create or edit metadata for the relevant issue type. Confirm the field's ID, type, allowed values and whether it is writable for that operation.
 
-| Field Name | Custom Field ID | Example Value |
-|------------|-----------------|---------------|
-| Related Project(s) | `customfield_10001` | `["My-Project"]` |
-| Root Cause | `customfield_10002` | Text description |
-| Root Cause Category | `customfield_10003` | `"Coding Bug"` |
-| Resolution | `customfield_10004` | Text description |
-| Impact Summary | `customfield_10005` | Markdown table |
-| Severity | `customfield_10006` | `"High"`, `"Medium"`, `"Low"` |
-| Reporter Type | `customfield_10007` | `"Monitoring System"`, `"CS"` |
-
-**Limitation:** acli `--fields` flag does NOT work reliably with custom fields. For custom fields, use MCP tool instead:
-
-```bash
-# This will FAIL
-acli jira workitem view PROJ-123 --fields "customfield_10002" --json
-
-# Use MCP tool instead (fields: "*all")
-mcp__atlassian__jira_get_issue(issue_key="PROJ-123", fields="*all")
-```
+Never reuse field IDs across sites or infer a field from its display name alone. If multiple fields match or metadata is unavailable, ask for clarification before writing. Request only the fields needed and read back the saved values.
 
 ## Common Operations
 
@@ -157,7 +139,7 @@ acli jira workitem view PROJ-123 --json
 
 Default fields: `key,issuetype,summary,status,assignee,description`
 
-**Note:** `--fields '*navigable'` often fails. Use default fields or MCP tool for custom fields.
+For additional fields, see [Resolve fields for the target project](#resolve-fields-for-the-target-project).
 
 ### Search with JQL
 
@@ -206,7 +188,6 @@ See [references/commands.md](references/commands.md) for full command list and p
 | View basic ticket info | `acli jira workitem view` |
 | Search with simple JQL | `acli jira workitem search` |
 | List projects/boards/sprints | `acli` commands |
-| Get custom fields (Root Cause, etc.) | `mcp__atlassian__jira_get_issue` with `fields="*all"` |
 | Complex JQL with filters | MCP tool |
 
 ## Authentication
