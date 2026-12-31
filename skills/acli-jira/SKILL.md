@@ -1,6 +1,6 @@
 ---
 name: acli-jira
-description: 'Atlassian CLI (acli) for Jira operations. Use when creating, assigning, starting work on, renaming or closing Jira issues via CLI or MCP, searching with JQL, viewing tickets, comments or attachments, or listing projects, boards and sprints. Prefer acli for structured JSON output and complex JQL queries.'
+description: 'Atlassian CLI (acli) for Jira operations. Use when creating, assigning, starting work on, renaming or closing Jira issues via CLI or MCP, including workflows paired with GitHub or GitLab. Also use for JQL, tickets, comments, attachments, projects, boards and sprints. Prefer acli for structured JSON output and complex JQL queries.'
 ---
 
 # Atlassian CLI (acli) for Jira
@@ -63,14 +63,21 @@ acli jira workitem assign --key "$KEY" --assignee '@me' --yes
 
 ## Link paired issues and record delivery before closure
 
-When Jira and GitLab issues track the same work, follow these steps within the authorized scope. Check visibility before sharing links or internal details across trackers.
+Identify the hosting platform from the repository remote or issue URL. Use the matching terminology and tools:
 
-1. **As soon as both issues exist**, add a clickable GitLab issue URL to Jira and a clickable Jira URL to GitLab. Preserve existing content. Read back both links and verify the destination project and issue. A one-way reference is not enough.
-2. **Before marking Jira Done or closing GitLab**, recheck ownership and both links. Inspect existing comments to avoid duplicates. Add a concise closing comment to each applicable tracker with:
-   - **Code:** verified URLs for the relevant commits and MR, when present. For a direct push, link the commits and state that no MR was used. Never invent an MR.
-   - **Delivery:** pipeline URL, deployment job URLs and observed outcome per applicable environment, including DR where relevant. Distinguish a successful build from a verified rollout.
+| Platform | CLI | Code review | CI evidence |
+| --- | --- | --- | --- |
+| GitHub | `gh` | Pull request (PR) | Actions workflow run and jobs |
+| GitLab | `glab` | Merge request (MR) | Pipeline and jobs |
+
+Apply the following steps to Jira and any paired repository issue within the authorized scope. Check visibility first. Never expose private Jira links, identifiers or internal evidence on a public issue. If a backlink cannot be shared, record the limitation privately in Jira.
+
+1. **As soon as both issues exist**, link the repository issue from Jira and, where permitted, link Jira back from the repository issue. Preserve existing content. Read back each permitted link and verify its destination.
+2. **Before closing either issue**, recheck ownership and applicable links. Inspect existing comments to avoid duplicates. Add a concise closing comment to each applicable tracker with:
+   - **Code:** verified URLs for the relevant commits and PR or MR, when present. For a direct push, link the commits and state that no PR or MR was used.
+   - **Delivery:** CI run or pipeline URL, deployment job URLs and observed outcome per applicable environment, including DR where relevant. Distinguish a successful build from a verified rollout.
    - **Acceptance:** tests and checks actually performed, their results, and any skipped, failed or pending checks. Distinguish staging login verification from production health checks. Omit credentials, tokens and personal data.
-3. Use Jira ADF link marks and GitLab Markdown. Read back both comments and check the saved URLs and outcomes before closing. If required evidence is missing or a write fails, report the gap rather than claiming completion. After closure, verify final states and Jira assignee.
+3. Use Jira ADF link marks and Markdown on the repository host. Read back each applicable comment and check the saved URLs and outcomes before closing. If required evidence is missing or a write fails, report the gap rather than claiming completion. After closure, verify final states and Jira assignee.
 
 For work without code or deployment, mark those items not applicable. For already closed issues, backfill only missing evidence when authorized, without reopening. Do not create, publish, deploy or close anything solely to satisfy this checklist.
 
@@ -90,7 +97,7 @@ Descriptions and comments sent as plain text or Markdown are stored as literal t
 {"type": "doc", "version": 1, "content": [
   {"type": "paragraph", "content": [
     {"type": "text", "text": "Delivered in "},
-    {"type": "text", "text": "MR !42", "marks": [{"type": "link", "attrs": {"href": "https://git.example.com/group/repo/-/merge_requests/42"}}]},
+    {"type": "text", "text": "Commit abc1234", "marks": [{"type": "link", "attrs": {"href": "https://git.example.com/example/repo/commit/abc1234"}}]},
     {"type": "text", "text": "; see "},
     {"type": "text", "text": "config.yaml", "marks": [{"type": "code"}]}
   ]},
